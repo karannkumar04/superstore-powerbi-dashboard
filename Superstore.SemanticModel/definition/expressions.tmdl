@@ -1,0 +1,7 @@
+expression CsvPath = "C:\superstore-powerbi-dashboard\data\superstore_cleaned.csv" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+	annotation PBI_ResultType = Text
+
+expression RupeesPerDollar = 92.19 meta [IsParameterQuery=true, Type="Number", IsParameterQueryRequired=true]
+
+	annotation PBI_ResultType = Number

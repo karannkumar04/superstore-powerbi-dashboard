@@ -1,0 +1,34 @@
+table Calendar
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: Date
+
+	column Year
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: Year
+
+	column Month
+		dataType: dateTime
+		formatString: mmm yyyy
+		summarizeBy: none
+		sourceColumn: Month
+
+	partition Calendar = m
+		mode: import
+		source =
+				let
+				    First = #date(Date.Year(List.Min(Orders[Order Date])), 1, 1),
+				    Last = #date(Date.Year(List.Max(Orders[Order Date])), 12, 31),
+				    Days = Table.FromList(List.Dates(First, Duration.Days(Last - First) + 1, #duration(1, 0, 0, 0)), Splitter.SplitByNothing(), {"Date"}),
+				    Typed = Table.TransformColumnTypes(Days, {{"Date", type date}}),
+				    AddYear = Table.AddColumn(Typed, "Year", each Date.Year([Date]), Int64.Type),
+				    AddMonth = Table.AddColumn(AddYear, "Month", each Date.StartOfMonth([Date]), type date)
+				in
+				    AddMonth

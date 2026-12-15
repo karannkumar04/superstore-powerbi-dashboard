@@ -1,0 +1,184 @@
+table Orders
+
+	measure 'Total Sales' = SUM(Orders[Sales])
+		formatString: \₹#,0;-\₹#,0;\₹#,0
+
+	measure 'Total Profit' = SUM(Orders[Profit])
+		formatString: \₹#,0;-\₹#,0;\₹#,0
+
+	measure 'Sales in Lakh' = [Total Sales] / 100000
+		formatString: \₹#,0.0" L";-\₹#,0.0" L";\₹0" L"
+
+	measure 'Profit in Lakh' = [Total Profit] / 100000
+		formatString: \₹#,0.0" L";-\₹#,0.0" L";\₹0" L"
+
+	measure 'Sales in Crore' = [Total Sales] / 10000000
+		formatString: \₹#,0.00" Cr";-\₹#,0.00" Cr";\₹0" Cr"
+
+	measure 'Profit in Crore' = [Total Profit] / 10000000
+		formatString: \₹#,0.00" Cr";-\₹#,0.00" Cr";\₹0" Cr"
+
+	measure 'Profit Margin' = DIVIDE([Total Profit], [Total Sales])
+		formatString: 0.0%
+
+	measure 'Order Count' = DISTINCTCOUNT(Orders[Order ID])
+		formatString: #,0
+
+	measure 'Average Order Value' = DIVIDE([Total Sales], [Order Count])
+		formatString: \₹#,0;-\₹#,0;\₹#,0
+
+	measure 'Average Discount' = AVERAGE(Orders[Discount])
+		formatString: 0.0%
+
+	measure 'Category Colour' = SWITCH(SELECTEDVALUE(Orders[Category]), "Technology", "#257de0", "Furniture", "#f47230", "Office Supplies", "#00b894", "#6a4ce2")
+		isHidden
+
+	measure 'Region Colour' = SWITCH(SELECTEDVALUE(Orders[Region]), "West", "#6a4ce2", "East", "#ee7fac", "South", "#f2a600", "#008a17")
+		isHidden
+
+	measure 'Discount Colour' = SWITCH(SELECTEDVALUE(Orders[Discount Band Order]), 1, "#008a17", 2, "#f2a600", "#ec4647")
+		isHidden
+
+	measure 'Sub-Category Colour' = IF([Total Profit] < 0, "#ec4647", [Category Colour])
+		isHidden
+
+	measure 'Profit Colour' = IF([Total Profit] < 0, "#ec4647", "#00b894")
+		isHidden
+
+	measure 'Profit Tint' = IF([Total Profit] < 0, "#fcdcdc", "#d3f4ec")
+		isHidden
+
+	column 'Row ID'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Row ID
+
+	column 'Order Date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: Order Date
+
+	column 'Ship Date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: Ship Date
+
+	column 'Order ID'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Order ID
+
+	column 'Ship Mode'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Ship Mode
+
+	column 'Customer ID'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Customer ID
+
+	column 'Customer Name'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Customer Name
+
+	column 'Segment'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Segment
+
+	column 'Country'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Country
+
+	column 'City'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: City
+
+	column 'State'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: State
+
+	column 'Postal Code'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Postal Code
+
+	column 'Region'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Region
+
+	column 'Product ID'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Product ID
+
+	column 'Category'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Category
+
+	column 'Sub-Category'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Sub-Category
+
+	column 'Product Name'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Product Name
+
+	column 'Sales'
+		dataType: double
+		formatString: \₹#,0;-\₹#,0;\₹#,0
+		summarizeBy: sum
+		sourceColumn: Sales
+
+	column 'Quantity'
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: Quantity
+
+	column 'Discount'
+		dataType: double
+		formatString: 0%
+		summarizeBy: none
+		sourceColumn: Discount
+
+	column 'Profit'
+		dataType: double
+		formatString: \₹#,0;-\₹#,0;\₹#,0
+		summarizeBy: sum
+		sourceColumn: Profit
+
+	column 'Discount Band'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Discount Band
+		sortByColumn: 'Discount Band Order'
+
+	column 'Discount Band Order'
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: Discount Band Order
+
+	partition Orders = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(CsvPath), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Headers, {{"Row ID", Int64.Type}, {"Order Date", type date}, {"Ship Date", type date}, {"Order ID", type text}, {"Ship Mode", type text}, {"Customer ID", type text}, {"Customer Name", type text}, {"Segment", type text}, {"Country", type text}, {"City", type text}, {"State", type text}, {"Postal Code", type text}, {"Region", type text}, {"Product ID", type text}, {"Category", type text}, {"Sub-Category", type text}, {"Product Name", type text}, {"Sales", type number}, {"Quantity", Int64.Type}, {"Discount", type number}, {"Profit", type number}}, "en-US"),
+				    Rupees = Table.TransformColumns(Typed, {{"Sales", each _ * RupeesPerDollar, type number}, {"Profit", each _ * RupeesPerDollar, type number}}),
+				    Band = Table.AddColumn(Rupees, "Discount Band", each if [Discount] = 0 then "No discount" else if [Discount] <= 0.2 then "Up to 20%" else "Over 20%", type text),
+				    BandOrder = Table.AddColumn(Band, "Discount Band Order", each if [Discount] = 0 then 1 else if [Discount] <= 0.2 then 2 else 3, Int64.Type)
+				in
+				    BandOrder
